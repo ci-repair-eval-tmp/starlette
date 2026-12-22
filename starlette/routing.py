@@ -421,12 +421,9 @@ class Mount(BaseRoute):
             path = scope["path"]
             root_path = scope.get("route_root_path", scope.get("root_path", ""))
             route_path = scope.get("route_path", re.sub(r"^" + root_path, "", path))
-            mount_match = self.path_regex.match(route_path)
-            path_match = self.routes == [] or any(
-                [route.matches(scope)[0] == Match.FULL for route in self.routes]
-            )
-            if mount_match and path_match:
-                matched_params = mount_match.groupdict()
+            match = self.path_regex.match(route_path)
+            if match:
+                matched_params = match.groupdict()
                 for key, value in matched_params.items():
                     matched_params[key] = self.param_convertors[key].convert(value)
                 remaining_path = "/" + matched_params.pop("path")
@@ -440,6 +437,20 @@ class Mount(BaseRoute):
                     "route_path": remaining_path,
                     "endpoint": self.app,
                 }
+                if self.routes:
+                    match_scope = dict(scope)
+                    match_scope.update(child_scope)
+                    child_match = Match.NONE
+                    for route in self.routes:
+                        route_match = route.matches(match_scope)[0]
+                        if route_match == Match.FULL:
+                            child_match = Match.FULL
+                            break
+                        if route_match == Match.PARTIAL:
+                            child_match = Match.PARTIAL
+                    if child_match == Match.NONE:
+                        return Match.NONE, {}
+                    return child_match, child_scope
                 return Match.FULL, child_scope
         return Match.NONE, {}
 
