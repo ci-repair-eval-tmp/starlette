@@ -318,6 +318,29 @@ def test_router_duplicate_path(client):
     assert response.text == "Hello, POST!"
 
 
+def test_mount_route_fallthrough(test_client_factory):
+    app = Router(
+        [
+            Mount("/mount", routes=[Route("/home", homepage, methods=["GET"])]),
+            Route("/mount/other", contact, methods=["POST"]),
+        ]
+    )
+    client = test_client_factory(app)
+
+    assert client.get("/mount/home").status_code == 200
+    assert client.post("/mount/other").status_code == 200
+    assert client.get("/mount/missing").status_code == 404
+
+
+def test_mount_route_method_not_allowed(test_client_factory):
+    app = Router([Mount("/mount", routes=[Route("/home", homepage, methods=["GET"])])])
+    client = test_client_factory(app)
+
+    response = client.post("/mount/home")
+    assert response.status_code == 405
+    assert response.text == "Method Not Allowed"
+
+
 def test_router_add_websocket_route(client):
     with client.websocket_connect("/ws") as session:
         text = session.receive_text()
