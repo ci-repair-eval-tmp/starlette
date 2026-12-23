@@ -439,7 +439,7 @@ mixed_hosts_app = Router(
             app=Router([Route("/users", users_api, name="users")]),
         ),
         Host(
-            "port.example.org:3600",
+            "port.example.org",
             name="port",
             app=Router([Route("/", homepage, name="homepage")]),
         ),

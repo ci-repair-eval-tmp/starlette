@@ -422,10 +422,7 @@ class Mount(BaseRoute):
             root_path = scope.get("route_root_path", scope.get("root_path", ""))
             route_path = scope.get("route_path", re.sub(r"^" + root_path, "", path))
             mount_match = self.path_regex.match(route_path)
-            path_match = self.routes == [] or any(
-                [route.matches(scope)[0] == Match.FULL for route in self.routes]
-            )
-            if mount_match and path_match:
+            if mount_match:
                 matched_params = mount_match.groupdict()
                 for key, value in matched_params.items():
                     matched_params[key] = self.param_convertors[key].convert(value)
@@ -767,6 +764,11 @@ class Router:
             return
 
         partial = None
+
+        root_path = scope.get("route_root_path", scope.get("root_path", ""))
+        path = scope.get("route_path", re.sub(r"^" + root_path, "", scope["path"]))
+        scope["route_root_path"] = root_path
+        scope["route_path"] = path
 
         for route in self.routes:
             # Determine if any route matches the incoming scope,
