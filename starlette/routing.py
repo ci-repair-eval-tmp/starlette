@@ -421,12 +421,9 @@ class Mount(BaseRoute):
             path = scope["path"]
             root_path = scope.get("route_root_path", scope.get("root_path", ""))
             route_path = scope.get("route_path", re.sub(r"^" + root_path, "", path))
-            mount_match = self.path_regex.match(route_path)
-            path_match = self.routes == [] or any(
-                [route.matches(scope)[0] == Match.FULL for route in self.routes]
-            )
-            if mount_match and path_match:
-                matched_params = mount_match.groupdict()
+            match = self.path_regex.match(route_path)
+            if match:
+                matched_params = match.groupdict()
                 for key, value in matched_params.items():
                     matched_params[key] = self.param_convertors[key].convert(value)
                 remaining_path = "/" + matched_params.pop("path")
@@ -440,6 +437,21 @@ class Mount(BaseRoute):
                     "route_path": remaining_path,
                     "endpoint": self.app,
                 }
+                if self.routes:
+                    # Match child routes against the child scope, where the
+                    # mount prefix has already been stripped from the path.
+                    child_match_scope = dict(scope)
+                    child_match_scope.update(child_scope)
+                    if not any(
+                        route.matches(child_match_scope)[0] == Match.FULL
+                        for route in self.routes
+                    ):
+                        # The mount prefix matches, but no child route handles
+                        # the remaining path. Return a partial match so that a
+                        # later sibling route can take precedence, while still
+                        # allowing the mounted app to handle the request as a
+                        # fallback.
+                        return Match.PARTIAL, child_scope
                 return Match.FULL, child_scope
         return Match.NONE, {}
 
