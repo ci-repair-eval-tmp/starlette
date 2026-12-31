@@ -422,10 +422,7 @@ class Mount(BaseRoute):
             root_path = scope.get("route_root_path", scope.get("root_path", ""))
             route_path = scope.get("route_path", re.sub(r"^" + root_path, "", path))
             mount_match = self.path_regex.match(route_path)
-            path_match = self.routes == [] or any(
-                [route.matches(scope)[0] == Match.FULL for route in self.routes]
-            )
-            if mount_match and path_match:
+            if mount_match:
                 matched_params = mount_match.groupdict()
                 for key, value in matched_params.items():
                     matched_params[key] = self.param_convertors[key].convert(value)
@@ -440,6 +437,17 @@ class Mount(BaseRoute):
                     "route_path": remaining_path,
                     "endpoint": self.app,
                 }
+                # Only match if the remaining path is handled by one of the
+                # mounted routes, so that the mount does not shadow sibling
+                # routes that appear later in the router. Mounted ASGI apps
+                # that don't expose routes are always considered a match.
+                match_scope = dict(scope)
+                match_scope.update(child_scope)
+                if self.routes and not any(
+                    route.matches(match_scope)[0] != Match.NONE
+                    for route in self.routes
+                ):
+                    return Match.NONE, {}
                 return Match.FULL, child_scope
         return Match.NONE, {}
 
